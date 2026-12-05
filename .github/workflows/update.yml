@@ -60,8 +60,20 @@ jobs:
           if [ -z "$MAKERS_TOKEN" ]; then echo "缺少 secrets.MAKERS_TOKEN"; exit 1; fi
           if [ -z "$MAKERS_PROJECT" ]; then echo "缺少 vars.MAKERS_PROJECT"; exit 1; fi
           npm i -g edgeone
-          edgeone makers deploy ./dist -n "$MAKERS_PROJECT" -t "$MAKERS_TOKEN" -e production
-          echo "部署完成：$MAKERS_PROJECT（production）"
+          # 跨境链路偶发 522 / 超时，失败后自动重试，最多 4 次
+          for i in 1 2 3 4; do
+            echo "===== 第 $i 次部署尝试 ====="
+            if edgeone makers deploy ./dist -n "$MAKERS_PROJECT" -t "$MAKERS_TOKEN" -e production; then
+              echo "部署成功（第 $i 次尝试）"
+              exit 0
+            fi
+            if [ "$i" -lt 4 ]; then
+              echo "第 $i 次失败，等待 45 秒后重试"
+              sleep 45
+            fi
+          done
+          echo "4 次尝试全部失败，请检查 Token 或稍后手动重跑"
+          exit 1
 
       # GitHub 规定仓库 60 天没有提交会自动停用定时任务，这里留个心跳提交
       - name: 保活提交
