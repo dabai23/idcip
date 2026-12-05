@@ -1,0 +1,74 @@
+name: 抓取数据并部署
+
+# 每天两次自动跑：抓最新数据 → 打包 → 推到腾讯云 EdgeOne Makers
+# UTC 02:00 和 14:00，对应北京时间 10:00 和 22:00
+
+on:
+  schedule:
+    - cron: "0 2,14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: idcip-deploy
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 抓取并生成数据
+        run: |
+          python idcip.py --with-rir --web --out out \
+            || (echo "第一次失败，60 秒后重试" && sleep 60 && python idcip.py --with-rir --web --out out)
+
+      - name: 组装 dist
+        run: python build.py
+
+      - name: 校验产物
+        run: |
+          test -s dist/index.html
+          test -s dist/ipdb.json
+          test -s dist/update-config
+          test -s dist/provider/all-cidr-ipv4.txt
+          echo "IPv4 段数：$(wc -l < dist/provider/all-cidr-ipv4.txt)"
+          echo "IPv6 段数：$(wc -l < dist/provider/all-cidr-ipv6.txt)"
+          echo "数据文件数：$(ls dist/provider/*.txt | wc -l)"
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 部署到 EdgeOne Makers
+        env:
+          MAKERS_TOKEN: ${{ secrets.MAKERS_TOKEN }}
+          MAKERS_PROJECT: ${{ vars.MAKERS_PROJECT }}
+        run: |
+          if [ -z "$MAKERS_TOKEN" ]; then echo "缺少 secrets.MAKERS_TOKEN"; exit 1; fi
+          if [ -z "$MAKERS_PROJECT" ]; then echo "缺少 vars.MAKERS_PROJECT"; exit 1; fi
+          npm i -g edgeone
+          edgeone makers deploy ./dist -n "$MAKERS_PROJECT" -t "$MAKERS_TOKEN" -e production
+          echo "部署完成：$MAKERS_PROJECT（production）"
+
+      # GitHub 规定仓库 60 天没有提交会自动停用定时任务，这里留个心跳提交
+      - name: 保活提交
+        run: |
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .heartbeat
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .heartbeat
+          git commit -m "chore: keepalive $(date -u +%F)" || echo "无变化，跳过"
+          git push || echo "推送失败，不影响本次部署"

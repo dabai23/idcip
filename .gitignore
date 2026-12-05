@@ -1,0 +1,19 @@
+# 本地抓取产物，不进仓库（部署时由 Actions 现生成）
+out/
+dist/
+
+# 本地比对与调试用的临时文件
+cmp/upstream/
+cmp/site/
+cmp/*.png
+
+# 已弃用的 Tailwind CDN 本地副本，构建时自动跳过
+web/3.4.17.js
+
+# Python
+__pycache__/
+*.pyc
+
+# EdgeOne CLI 本地登录状态，绝不能提交
+.edgeone/
+.env

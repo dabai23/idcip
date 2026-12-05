@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="shortcut icon" href="favicon.ico">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IDC-IP 云数据中心IP | 全球IDC和云服务商IP地址库</title>
+<meta name="description" content="整理全球 20 家 IDC 与公有云服务商的 IPv4 / IPv6 地址段，含阿里云、腾讯云、华为云、AWS、Azure 等，标注数据可信度，支持 IP 归属查询与防护黑名单下载。">
+<meta name="keywords" content="IDC IP,云服务器IP,数据中心IP,阿里云IP,腾讯云IP,华为云IP,AWS IP,Azure IP,IPv4地址段,IPv6地址段,IP地址库,IP数据库,IP黑名单">
+<meta name="author" content="IDC-IP">
+<meta property="og:title" content="IDC-IP 云数据中心IP | 全球IDC和云服务商IP地址库">
+<meta property="og:description" content="整理全球 20 家 IDC 与公有云服务商的 IP 地址段，标注可信度，可查询、可下载。">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="style.css">
+<script>
+    // 先定主题再渲染，避免白屏闪一下
+    (function () {
+        var KEY = 'idcip-theme';
+        var saved = null;
+        try { saved = localStorage.getItem(KEY); } catch (e) { }
+        var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var q = '';
+        try { q = new URLSearchParams(location.search).get('theme') || ''; } catch (e) { }
+        var theme = (q === 'dark' || q === 'light') ? q : (saved || (dark ? 'dark' : 'light'));
+        document.documentElement.setAttribute('data-theme', theme);
+    })();
+</script>
+</head>
+<body>
+
+<header class="site-header">
+    <div class="wrap header-inner">
+        <a class="brand" href="./">
+            <span class="brand-mark">IP</span>
+            <span class="brand-text">
+                <strong>IDC-IP</strong>
+                <small>云数据中心 IP 库</small>
+            </span>
+        </a>
+        <div class="header-right">
+            <nav class="site-nav">
+                <a href="#lookup">查询</a>
+                <a href="#blocklist">黑名单</a>
+                <a href="#providers">厂商</a>
+                <a href="#sources">数据源</a>
+            </nav>
+            <button type="button" class="theme-toggle" id="theme-toggle" aria-label="切换深色 / 浅色" title="切换深色 / 浅色">
+                <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+                </svg>
+                <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4.2"/>
+                    <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+</header>
+
+<main id="main-content">
+
+    <section class="hero">
+        <div class="wrap">
+            <p class="eyebrow">IDC · 公有云 · IP 归属</p>
+            <h1>全球云服务 IP 数据库</h1>
+            <p class="lead">
+                整理 20 家云厂商与 IDC 的 IPv4 / IPv6 地址段，标注每家的数据可信度。
+                可在线查询归属、可整包下载、可直接用于服务器防护。
+            </p>
+
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-num" id="stat-v4">—</div>
+                    <div class="stat-label">IPv4 地址段</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-num" id="stat-v6">—</div>
+                    <div class="stat-label">IPv6 地址段</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-num" id="stat-prov">—</div>
+                    <div class="stat-label">收录厂商</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-num" id="stat-addr">—</div>
+                    <div class="stat-label">覆盖 IPv4 地址</div>
+                </div>
+            </div>
+
+            <p class="updated">数据更新时间：<span id="updated-time">加载中…</span></p>
+        </div>
+    </section>
+
+    <section id="lookup" class="section">
+        <div class="wrap">
+            <div class="card lookup-card">
+                <div class="card-head">
+                    <h2>IP 归属查询</h2>
+                    <p>输入一个 IPv4 地址，查它落在哪家云厂商的地址段内。</p>
+                </div>
+                <div class="lookup-bar">
+                    <input id="ip-input" type="text" inputmode="decimal" placeholder="例如 47.96.0.1"
+                           autocomplete="off" spellcheck="false">
+                    <button onclick="lookupIp()" class="btn btn-primary">查询</button>
+                </div>
+                <div id="ip-result" class="hidden"></div>
+                <p class="hint">常用示例：
+                    <button class="chip" onclick="quickLookup('47.96.0.1')">47.96.0.1</button>
+                    <button class="chip" onclick="quickLookup('119.29.29.29')">119.29.29.29</button>
+                    <button class="chip" onclick="quickLookup('45.32.1.1')">45.32.1.1</button>
+                    <button class="chip" onclick="quickLookup('8.8.8.8')">8.8.8.8</button>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <section id="blocklist" class="section">
+        <div class="wrap">
+            <div class="section-head">
+                <h2>防护用黑名单</h2>
+                <p>按网段粒度分三档，可直接用于 iptables / ipset / nginx / 云 WAF。已默认排除 Cloudflare 等 CDN 节点。</p>
+            </div>
+
+            <div id="block-levels" class="block-grid">
+                <p class="muted">加载中…</p>
+            </div>
+
+            <div class="notice">
+                <div class="notice-title">使用前请读</div>
+                <ul>
+                    <li>不要整段拉黑超大段。一条 <code>/10</code> 就是 419 万个地址，会连正常业务一起封掉。</li>
+                    <li>优先用「精确档」，规则条数多但精准，ipset 哈希匹配性能完全撑得住。</li>
+                    <li>更稳的做法是「判定 + 限流」：来自本库的 IP 触发人机验证或频率限制，而不是直接封禁。</li>
+                    <li>本库是「云厂商 IP 归属」，不等于「攻击 IP」。住宅代理、秒拨 IP、被入侵的普通主机都不在库里。</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="wrap">
+            <div class="section-head center">
+                <h2>全部 IP 段</h2>
+                <p>已合并所有厂商，去重并压缩相邻网段。</p>
+            </div>
+            <div class="btn-row">
+                <button onclick="showIpData('provider/all-cidr-ipv4.txt', '全部 IPv4 地址段')" class="btn btn-primary">
+                    IPv4 地址段
+                </button>
+                <button onclick="showIpData('provider/all-cidr-ipv6.txt', '全部 IPv6 地址段')" class="btn btn-primary">
+                    IPv6 地址段
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <section id="providers" class="section">
+        <div class="wrap">
+            <div class="section-head">
+                <h2>分厂商列表</h2>
+                <p>每个厂商后面的标签表示数据来源的可靠程度。</p>
+            </div>
+
+            <h3 class="sub-title">国内云厂商</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>提供商</th><th>IPv4</th><th>IPv6</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="td-name">阿里云</td>
+                            <td><button class="btn-link" data-key="aliyun" data-fam="v4" onclick="showIpData('provider/aliyun-cidr-ipv4.txt','阿里云 IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="aliyun" data-fam="v6" onclick="showIpData('provider/aliyun-cidr-ipv6.txt','阿里云 IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">腾讯云</td>
+                            <td><button class="btn-link" data-key="tencent" data-fam="v4" onclick="showIpData('provider/tencent-cidr-ipv4.txt','腾讯云 IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="tencent" data-fam="v6" onclick="showIpData('provider/tencent-cidr-ipv6.txt','腾讯云 IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">华为云</td>
+                            <td><button class="btn-link" data-key="huawei" data-fam="v4" onclick="showIpData('provider/huawei-cidr-ipv4.txt','华为云 IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="huawei" data-fam="v6" onclick="showIpData('provider/huawei-cidr-ipv6.txt','华为云 IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">UCloud</td>
+                            <td><button class="btn-link" data-key="ucloud" data-fam="v4" onclick="showIpData('provider/ucloud-cidr-ipv4.txt','UCloud IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="ucloud" data-fam="v6" onclick="showIpData('provider/ucloud-cidr-ipv6.txt','UCloud IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">金山云</td>
+                            <td><button class="btn-link" data-key="ksyun" data-fam="v4" onclick="showIpData('provider/ksyun-cidr-ipv4.txt','金山云 IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="ksyun" data-fam="v6" onclick="showIpData('provider/ksyun-cidr-ipv6.txt','金山云 IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">百度云</td>
+                            <td><button class="btn-link" data-key="baidu" data-fam="v4" onclick="showIpData('provider/baidu-cidr-ipv4.txt','百度云 IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="baidu" data-fam="v6" onclick="showIpData('provider/baidu-cidr-ipv6.txt','百度云 IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">京东云</td>
+                            <td><button class="btn-link" data-key="jdcloud" data-fam="v4" onclick="showIpData('provider/jdcloud-cidr-ipv4.txt','京东云 IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="jdcloud" data-fam="v6" onclick="showIpData('provider/jdcloud-cidr-ipv6.txt','京东云 IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">火山引擎</td>
+                            <td><button class="btn-link" data-key="volcengine" data-fam="v4" onclick="showIpData('provider/volcengine-cidr-ipv4.txt','火山引擎 IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="volcengine" data-fam="v6" onclick="showIpData('provider/volcengine-cidr-ipv6.txt','火山引擎 IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">天翼云</td>
+                            <td><button class="btn-link" data-key="ctyun" data-fam="v4" onclick="showIpData('provider/ctyun-cidr-ipv4.txt','天翼云 IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="ctyun" data-fam="v6" onclick="showIpData('provider/ctyun-cidr-ipv6.txt','天翼云 IPv6')">IPv6</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 class="sub-title">国外云厂商</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>提供商</th><th>IPv4</th><th>IPv6</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="td-name">AWS</td>
+                            <td><button class="btn-link" data-key="aws" data-fam="v4" onclick="showIpData('provider/aws-cidr-ipv4.txt','AWS IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="aws" data-fam="v6" onclick="showIpData('provider/aws-cidr-ipv6.txt','AWS IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">Azure</td>
+                            <td><button class="btn-link" data-key="azure" data-fam="v4" onclick="showIpData('provider/azure-cidr-ipv4.txt','Azure IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="azure" data-fam="v6" onclick="showIpData('provider/azure-cidr-ipv6.txt','Azure IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">Google Cloud</td>
+                            <td><button class="btn-link" data-key="googlecloud" data-fam="v4" onclick="showIpData('provider/googlecloud-cidr-ipv4.txt','Google Cloud IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="googlecloud" data-fam="v6" onclick="showIpData('provider/googlecloud-cidr-ipv6.txt','Google Cloud IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">Oracle Cloud</td>
+                            <td><button class="btn-link" data-key="oracle" data-fam="v4" onclick="showIpData('provider/oracle-cidr-ipv4.txt','Oracle Cloud IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="oracle" data-fam="v6" onclick="showIpData('provider/oracle-cidr-ipv6.txt','Oracle Cloud IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">IBM Cloud</td>
+                            <td><button class="btn-link" data-key="ibmcloud" data-fam="v4" onclick="showIpData('provider/ibmcloud-cidr-ipv4.txt','IBM Cloud IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="ibmcloud" data-fam="v6" onclick="showIpData('provider/ibmcloud-cidr-ipv6.txt','IBM Cloud IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">DigitalOcean</td>
+                            <td><button class="btn-link" data-key="digitalocean" data-fam="v4" onclick="showIpData('provider/digitalocean-cidr-ipv4.txt','DigitalOcean IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="digitalocean" data-fam="v6" onclick="showIpData('provider/digitalocean-cidr-ipv6.txt','DigitalOcean IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">Linode / Akamai</td>
+                            <td><button class="btn-link" data-key="linode" data-fam="v4" onclick="showIpData('provider/linode-cidr-ipv4.txt','Linode IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="linode" data-fam="v6" onclick="showIpData('provider/linode-cidr-ipv6.txt','Linode IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">Vultr</td>
+                            <td><button class="btn-link" data-key="vultr" data-fam="v4" onclick="showIpData('provider/vultr-cidr-ipv4.txt','Vultr IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="vultr" data-fam="v6" onclick="showIpData('provider/vultr-cidr-ipv6.txt','Vultr IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">Hetzner</td>
+                            <td><button class="btn-link" data-key="hetzner" data-fam="v4" onclick="showIpData('provider/hetzner-cidr-ipv4.txt','Hetzner IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="hetzner" data-fam="v6" onclick="showIpData('provider/hetzner-cidr-ipv6.txt','Hetzner IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">OVHcloud</td>
+                            <td><button class="btn-link" data-key="ovh" data-fam="v4" onclick="showIpData('provider/ovh-cidr-ipv4.txt','OVH IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="ovh" data-fam="v6" onclick="showIpData('provider/ovh-cidr-ipv6.txt','OVH IPv6')">IPv6</button></td>
+                        </tr>
+                        <tr>
+                            <td class="td-name">Cloudflare</td>
+                            <td><button class="btn-link" data-key="cloudflare" data-fam="v4" onclick="showIpData('provider/cloudflare-cidr-ipv4.txt','Cloudflare IPv4')">IPv4</button></td>
+                            <td><button class="btn-link" data-key="cloudflare" data-fam="v6" onclick="showIpData('provider/cloudflare-cidr-ipv6.txt','Cloudflare IPv6')">IPv6</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section id="sources" class="section">
+        <div class="wrap">
+            <div class="section-head">
+                <h2>数据来源与可信度</h2>
+                <p>不同厂商的公开程度差别很大，本库按来源分成三档，厂商列表里都有标注。</p>
+            </div>
+
+            <div class="source-grid">
+                <div class="source-card">
+                    <h3>数据来源</h3>
+                    <ul>
+                        <li>路由公告：RIPE NCC 的 RIPEstat 公开路由统计服务</li>
+                        <li>注册归属：APNIC、ARIN、RIPE</li>
+                        <li>厂商公示：AWS、Azure、Google Cloud、Oracle、Cloudflare、Linode 的官方清单</li>
+                        <li>整理方式：种子 ASN → 公告前缀 → 合并相邻与包含段，已剔除搜索引擎蜘蛛地址</li>
+                    </ul>
+                </div>
+                <div class="source-card">
+                    <h3>可信度分级</h3>
+                    <ul class="tier-list">
+                        <li><span class="badge badge-official">官方清单</span> 厂商公布了完整 IP 清单，直接采用，最准确。AWS 只用官方清单，不掺路由推断。</li>
+                        <li><span class="badge badge-inferred">路由推断</span> 根据路由公告与注册归属推断。大方向准确，但可能包含厂商自营业务（如即时通讯、视频）使用的地址。</li>
+                        <li><span class="badge badge-special">CDN 节点</span> 官方公布，但性质是 CDN 边缘节点，并非可租用的云主机。</li>
+                    </ul>
+                </div>
+            </div>
+
+            <p class="muted small">
+                本库由公开数据自动整理，与上述任何厂商均无隶属或合作关系。
+                程序化调用可用 <a href="ipdb.json">ipdb.json</a>，含厂商归属索引与可信度等级。
+            </p>
+        </div>
+    </section>
+
+</main>
+
+<div id="ip-data-display" class="hidden">
+    <div class="wrap">
+        <div class="data-panel">
+            <div class="data-panel-head">
+                <h2 id="display-title"></h2>
+                <button onclick="hideIpData()" class="btn btn-ghost btn-sm">返回</button>
+            </div>
+            <div id="loader" class="loader hidden"></div>
+            <pre id="ip-content"></pre>
+            <div class="data-panel-foot">
+                <button onclick="copyIpContent()" class="btn btn-dark">复制内容</button>
+                <span id="copy-message" class="copy-tip hidden">已复制到剪贴板</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer class="site-footer">
+    <div class="wrap footer-inner">
+        <div>
+            <strong>IDC-IP</strong>
+            <span>云数据中心 IP 库</span>
+        </div>
+        <div class="footer-meta">
+            <a href="http://beian.miit.gov.cn/" target="_blank">鲁ICP备2023044887号-3</a>
+            <span>技术支持 <a href="https://www.c1i.cn/" target="_blank">大白创意网络</a></span>
+        </div>
+    </div>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
