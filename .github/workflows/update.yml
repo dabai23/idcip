@@ -5,7 +5,7 @@ name: 抓取数据并部署
 
 on:
   schedule:
-    - cron: "0 2,14 * * *"
+    - cron: "23 2,10,14 * * *"
   workflow_dispatch:
 
 permissions:
