@@ -1,0 +1,15 @@
+name: schedule-test
+
+# 临时诊断用：验证 GitHub 定时调度是否在本仓库生效，验证完即删
+
+on:
+  schedule:
+    - cron: "50 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 探针
+        run: echo "schedule fired at $(date -u)"
