@@ -60,7 +60,9 @@ jobs:
         run: |
           if [ -z "$MAKERS_TOKEN" ]; then echo "缺少 secrets.MAKERS_TOKEN"; exit 1; fi
           if [ -z "$MAKERS_PROJECT" ]; then echo "缺少 vars.MAKERS_PROJECT"; exit 1; fi
-          npm i -g edgeone
+          # 锁定 1.7.8：12-16 起 CLI 升级到 1.7.9+ 后部署步骤开始失败，先回退验证
+          npm i -g edgeone@1.7.8
+          echo "CLI 版本：$(edgeone --version)"
           # 跨境链路偶发 522 / 超时，失败后自动重试，最多 4 次
           for i in 1 2 3 4; do
             echo "===== 第 $i 次部署尝试 ====="
