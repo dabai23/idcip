@@ -1,8 +1,10 @@
-name: 抓取数据并部署
+name: 触发 EdgeOne 重建
 
-# 每天三次自动跑：抓最新数据 → 打包 → 推到腾讯云 EdgeOne Makers
+# 分工变了：GitHub 只负责每天 push 一个时间戳，腾讯云 EdgeOne 收到提交后
+# 自己拉代码、自己跑 python3 抓数据、自己部署。
+# 不再需要 MAKERS_TOKEN，也不再有跨境 522 问题。
+#
 # UTC 02:23 / 10:23 / 14:23，对应北京时间 10:23 / 18:23 / 22:23
-# 错开整点，避开 GitHub 定时调度的高峰拥堵
 
 on:
   schedule:
@@ -13,77 +15,23 @@ permissions:
   contents: write
 
 concurrency:
-  group: idcip-deploy
+  group: idcip-tick
   cancel-in-progress: false
 
 jobs:
-  update:
+  tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
 
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 安装 Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: 抓取并生成数据
-        run: |
-          python idcip.py --with-rir --web --out out \
-            || (echo "第一次失败，60 秒后重试" && sleep 60 && python idcip.py --with-rir --web --out out)
-
-      - name: 组装 dist
-        run: python build.py
-
-      - name: 校验产物
-        run: |
-          test -s dist/index.html
-          test -s dist/ipdb.json
-          test -s dist/update-config
-          test -s dist/provider/all-cidr-ipv4.txt
-          echo "IPv4 段数：$(wc -l < dist/provider/all-cidr-ipv4.txt)"
-          echo "IPv6 段数：$(wc -l < dist/provider/all-cidr-ipv6.txt)"
-          echo "数据文件数：$(ls dist/provider/*.txt | wc -l)"
-
-      - name: 安装 Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: 部署到 EdgeOne Makers
-        env:
-          MAKERS_TOKEN: ${{ secrets.MAKERS_TOKEN }}
-          MAKERS_PROJECT: ${{ vars.MAKERS_PROJECT }}
-        run: |
-          if [ -z "$MAKERS_TOKEN" ]; then echo "缺少 secrets.MAKERS_TOKEN"; exit 1; fi
-          if [ -z "$MAKERS_PROJECT" ]; then echo "缺少 vars.MAKERS_PROJECT"; exit 1; fi
-          # 锁定 1.7.8：12-16 起 CLI 升级到 1.7.9+ 后部署步骤开始失败，先回退验证
-          npm i -g edgeone@1.7.8
-          echo "CLI 版本：$(edgeone --version)"
-          # 跨境链路偶发 522 / 超时，失败后自动重试，最多 4 次
-          for i in 1 2 3 4; do
-            echo "===== 第 $i 次部署尝试 ====="
-            if edgeone makers deploy ./dist -n "$MAKERS_PROJECT" -t "$MAKERS_TOKEN" -e production; then
-              echo "部署成功（第 $i 次尝试）"
-              exit 0
-            fi
-            if [ "$i" -lt 4 ]; then
-              echo "第 $i 次失败，等待 45 秒后重试"
-              sleep 45
-            fi
-          done
-          echo "4 次尝试全部失败，请检查 Token 或稍后手动重跑"
-          exit 1
-
-      # GitHub 规定仓库 60 天没有提交会自动停用定时任务，这里留个心跳提交
-      - name: 保活提交
+      - name: 提交时间戳，触发腾讯云构建
         run: |
           date -u +"%Y-%m-%dT%H:%M:%SZ" > .heartbeat
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add .heartbeat
-          git commit -m "chore: keepalive $(date -u +%F)" || echo "无变化，跳过"
-          git push || echo "推送失败，不影响本次部署"
+          git commit -m "chore: tick $(date -u +%F-%H%M)" || echo "无变化，跳过"
+          git push
