@@ -1,0 +1,117 @@
+name: 诊断 Token
+
+# 纯诊断用，只在手动点击时运行，不影响原来的定时任务
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 1. 检查 Secret 有没有被识别
+        env:
+          TOKEN: ${{ secrets.MAKERS_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "结果：Secret MAKERS_TOKEN 是空的"
+            echo "原因：要么没设置，要么名字拼错（GitHub 区分大小写）"
+          else
+            echo "结果：Secret 有值，被正常读取到了"
+            echo "长度：${#TOKEN} 个字符"
+            echo "前 4 位：${TOKEN:0:4}"
+            echo "后 4 位：${TOKEN: -4}"
+            echo ""
+            echo "对照参考："
+            echo "  旧 Token 前 4 位 = MKy5"
+            echo "  新 Token 前 4 位 = xuwb"
+          fi
+
+      - name: 2. 直连腾讯云中国区接口
+        env:
+          TOKEN: ${{ secrets.MAKERS_TOKEN }}
+        run: |
+          echo "目标：https://pages-api.cloud.tencent.com/v1"
+          HTTP=$(curl -s -m 25 -o /tmp/cn.json -w "%{http_code}" \
+            -X POST "https://pages-api.cloud.tencent.com/v1" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $TOKEN" \
+            -d '{"Action":"DescribePagesProjects","PageNumber":1,"PageSize":10,"Region":"ap-guangzhou"}' \
+            || echo "000")
+          echo "HTTP 状态码：$HTTP"
+          echo "---- 返回内容前 500 字符 ----"
+          head -c 500 /tmp/cn.json 2>/dev/null || echo "(无返回)"
+          echo ""
+          echo "----------------------------"
+          python3 - <<'PY'
+          import json
+          try:
+              d = json.load(open("/tmp/cn.json"))
+              print("解析结果 → Code =", d.get("Code"), "| Message =", str(d.get("Message"))[:150])
+          except Exception as e:
+              print("解析失败（返回的不是 JSON，多半是被 WAF 拦了）：", e)
+          PY
+
+      - name: 3. 直连腾讯云国际区接口
+        env:
+          TOKEN: ${{ secrets.MAKERS_TOKEN }}
+        run: |
+          echo "目标：https://pages-api.edgeone.ai/v1"
+          HTTP=$(curl -s -m 25 -o /tmp/intl.json -w "%{http_code}" \
+            -X POST "https://pages-api.edgeone.ai/v1" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $TOKEN" \
+            -d '{"Action":"DescribePagesProjects","PageNumber":1,"PageSize":10,"Region":"ap-guangzhou"}' \
+            || echo "000")
+          echo "HTTP 状态码：$HTTP"
+          echo "---- 返回内容前 500 字符 ----"
+          head -c 500 /tmp/intl.json 2>/dev/null || echo "(无返回)"
+          echo ""
+          echo "----------------------------"
+          python3 - <<'PY'
+          import json
+          try:
+              d = json.load(open("/tmp/intl.json"))
+              print("解析结果 → Code =", d.get("Code"), "| Message =", str(d.get("Message"))[:150])
+          except Exception as e:
+              print("解析失败（返回的不是 JSON）：", e)
+          PY
+
+      - name: 4. 自动给结论
+        run: |
+          python3 - <<'PY'
+          import json
+          def read(p):
+              try:
+                  return json.load(open(p))
+              except Exception:
+                  return {}
+          cn = read("/tmp/cn.json")
+          intl = read("/tmp/intl.json")
+          c1, c2 = cn.get("Code"), intl.get("Code")
+
+          print("中国区 Code =", c1)
+          print("国际区 Code =", c2)
+          print("")
+
+          if c1 == 0:
+              print("结论：Token 有效，中国区网络也通。")
+              print("→ 问题出在 edgeone CLI 自身，不是密钥也不是网络。")
+          elif c1 == 108:
+              print("结论：请求没带 Token，Secret 是空的。你的判断对了。")
+          elif c1 == 105:
+              print("结论：Token 格式不对，多半是复制时带了空格或换行。")
+          elif c1 == 106:
+              if c2 == 109:
+                  print("结论：Token 值本身无效。")
+                  print("→ GitHub 里存的那个，和你在 EdgeOne 后台看到的不一致，重新复制一次。")
+              else:
+                  print("结论：Token 校验失败，值不对。")
+          elif c1 is None:
+              print("结论：中国区没拿到 JSON 返回，基本可以确定是网络被拦（522 或 WAF）。")
+              print("→ 国际区 Code =", c2, "，如果是 109，说明 Token 是好的，只是区域对不上。")
+          else:
+              print("结论：看上面两个原始返回自己判断。")
+          PY
